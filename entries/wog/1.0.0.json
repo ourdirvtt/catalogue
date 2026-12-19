@@ -1,0 +1,24 @@
+{
+  "v": 1,
+  "id": "wog",
+  "version": "1.0.0",
+  "kind": "theme",
+  "name": "WOG",
+  "url": "https://catalogue.ourdir.fr/v2/partages/wog/1.0.0.ourdir-theme.json",
+  "size": 844,
+  "sha256": "c0dae8efb28d5fa532bb6beba62c7f2ab4a234f96b7b4980098cc4a00bca2cba",
+  "publisher": {
+    "name": "Gui",
+    "key": "IoRlN-dCC1KUkVh8LySRmK3wo7p5vuAxAVTVp126ots"
+  },
+  "signature": "0smb7KFlNJLeI6E8XInBG9HVv8qtM6gf4mrijzIgFgbSUA8soNy4jzr-Tf5Iv3SLbezlDdSImm87bq8vK-rTDw",
+  "permissions": [],
+  "license": "CC-BY-4.0",
+  "summary": "Fait pour W.O.G",
+  "description": "",
+  "tags": [],
+  "languages": [
+    "fr"
+  ],
+  "access": "free"
+}
