@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Ourdir catalogue verifier 0.5.1. (c) Ourdir. Usage limited to the Ourdir catalogue: see LICENSE next to this file.
+// Ourdir catalogue verifier 0.6.0. (c) Ourdir. Usage limited to the Ourdir catalogue: see LICENSE next to this file.
 "use strict";
 var __create = Object.create;
 var __defProp = Object.defineProperty;
@@ -2923,6 +2923,7 @@ var require_fr = __commonJS({
       "rules.v.libFixedFields": "Les champs de ce genre sont fix\xE9s par les r\xE8gles.",
       "rules.v.libRange": "Le minimum doit \xEAtre sous le maximum.",
       "rules.v.libOptions": "De 2 \xE0 {max} options, chacune une fois.",
+      "rules.v.libMaker": "Atelier de sorts incomplet : sa table, son palier le plus haut, et des champs du genre (des nombres pour le palier et le mana, du texte pour le reste)",
       "rules.v.libGenre": "Ce genre n\u2019existe pas.",
       "rules.v.libFeatureEntry": "Les aptitudes se d\xE9crivent dans la carte Progression.",
       "rules.v.libField": "Ce champ n\u2019existe pas dans ce genre.",
@@ -3078,6 +3079,13 @@ var require_fr = __commonJS({
       "rules.v.creaPick": "Un choix de d\xE9part vise un genre de la biblioth\xE8que (pas les aptitudes).",
       "rules.v.creaPickTwice": "Ce genre a d\xE9j\xE0 son choix de d\xE9part.",
       "rules.v.creaFilter": "Le filtre ne cite que des champs du genre et leurs options.",
+      "rules.c.build": "Construction du h\xE9ros refus\xE9e : {codes}.",
+      "rules.v.creaBuild": "La cr\xE9ation r\xE9gl\xE9e par le jeu (build) ne tient pas : v\xE9rifie ses tables.",
+      "rules.v.ceiling": "Plafond : une base, un gain par niveau, et des totaux qui additionnent des valeurs de la progression.",
+      "rules.v.ceilingKey": "Plafond : le nom d'un total doit \xEAtre une cl\xE9 libre, qui n'est pas d\xE9j\xE0 une valeur.",
+      "rules.v.requires": "Pr\xE9requis : une valeur de la progression (ou un total du plafond) et un minimum entier.",
+      "host.progress.ceiling": "Plafond d\xE9pass\xE9 : {name} ferait {total}, le plafond du niveau {level} est {max}.",
+      "host.progress.requires": "{name} demande au moins {min} en {key} (tu aurais {value}).",
       "rules.c.noName": "Donne un nom \xE0 ton personnage.",
       "rules.c.tooLong": "\xAB {name} \xBB : {max} caract\xE8res au plus.",
       "rules.c.rollFirst": "Tire d\u2019abord tes caract\xE9ristiques.",
@@ -6012,6 +6020,24 @@ var require_rules_core = __commonJS({
             return l.indexOf(k) === i;
           });
         };
+        var totals = {};
+        if (p.ceiling !== void 0 && p.ceiling !== null) {
+          var C2 = p.ceiling;
+          if (!isObj7(C2) || !intIn2(C2.base, 0, PROG.n * 100) || !intIn2(C2.perLevel, 0, PROG.n) || !isObj7(C2.totals)) e("ceiling", "rules.v.ceiling");
+          else {
+            var tn = Object.keys(C2.totals);
+            if (!tn.length || tn.length > 20) e("ceiling.totals", "rules.v.ceiling");
+            tn.forEach(function(k) {
+              var l = C2.totals[k];
+              if (!KEY_RE.test(k) || has2(targets, k)) e("ceiling.totals." + k, "rules.v.ceilingKey");
+              else if (!list2(l, targets, 10)) e("ceiling.totals." + k, "rules.v.ceiling");
+              else totals[k] = true;
+            });
+            if (C2.names !== void 0 && !(isObj7(C2.names) && Object.keys(C2.names).every(function(k) {
+              return has2(totals, k) && !!cleanName(C2.names[k]);
+            }))) e("ceiling.names", "rules.v.ceiling");
+          }
+        }
         if (!Array.isArray(p.features) || p.features.length > PROG.features) e("features", "rules.v.tooMany", { max: PROG.features });
         else p.features.forEach(function(f, i) {
           var at = "features." + i;
@@ -6021,6 +6047,7 @@ var require_rules_core = __commonJS({
           else feats[f.id] = true;
           if (!cleanName(f.name)) e(at + ".name", "rules.v.name");
           if (typeof f.text !== "string" || f.text.length > PROG.text) e(at + ".text", "rules.v.featText", { max: PROG.text });
+          if (f.requires !== void 0 && !(isObj7(f.requires) && (has2(targets, f.requires.key) || has2(totals, f.requires.key)) && intIn2(f.requires.min, -PROG.n * 100, PROG.n * 100))) e(at + ".requires", "rules.v.requires");
         });
         if (p.xp !== null) {
           if (!isObj7(p.xp)) e("xp", "rules.v.prog");
@@ -6232,6 +6259,7 @@ var require_rules_core = __commonJS({
           if (!cleanName(g.name)) e(at + ".name", "rules.v.name");
           if (GENRE_KINDS.indexOf(g.kind) < 0) return e(at + ".kind", "rules.v.lib");
           if (g.kind !== "custom") {
+            if (g.maker !== void 0) e(at + ".maker", "rules.v.libMaker");
             if (has2(kinds, g.kind)) e(at + ".kind", "rules.v.libOneKind");
             kinds[g.kind] = true;
             if (g.kind === "weapon" && !pools.combat) e(at + ".kind", "rules.v.libNoCombat");
@@ -6258,6 +6286,21 @@ var require_rules_core = __commonJS({
               return typeof o === "string" && cleanName(o) === o && o.length > 0 && f.options.indexOf(o) === k;
             }))) e(fp + ".options", "rules.v.libOptions", { max: LIB.options });
           });
+          if (g.maker !== void 0) {
+            var mk2 = v3() ? v3().cleanMaker(g.maker) : null;
+            var kindOf = function(id) {
+              var f = g.fields.filter(function(x) {
+                return isObj7(x) && x.id === id;
+              })[0];
+              return f ? f.type : null;
+            };
+            var fine = mk2 && ["tier", "mana"].every(function(k) {
+              return kindOf(mk2.fields[k]) === "number";
+            }) && ["type", "effect", "options"].every(function(k) {
+              return mk2.fields[k] === void 0 || ["text", "long"].indexOf(kindOf(mk2.fields[k])) >= 0;
+            });
+            if (!fine) e(at + ".maker", "rules.v.libMaker");
+          }
         });
         if (L.entries.length > LIB.entries) return e("entries", "rules.v.tooMany", { max: LIB.entries });
         var ids = {};
@@ -6392,11 +6435,16 @@ var require_rules_core = __commonJS({
       function actionText(rules, a) {
         return actionWords({ names: libraryNames(rules) }, a);
       }
+      function withMaker(out, g) {
+        var mk2 = g.kind === "custom" && g.maker !== void 0 && v3() ? v3().cleanMaker(g.maker) : null;
+        if (mk2) out.maker = mk2;
+        return out;
+      }
       function libraryCtx(rules) {
         var L = rules.library, pools = libraryPools(rules);
         return JSON.parse(JSON.stringify({
           genres: L.genres.filter(isObj7).map(function(g) {
-            return { id: g.id, name: cleanName(g.name), kind: g.kind, fields: fieldsOf(g, pools) };
+            return withMaker({ id: g.id, name: cleanName(g.name), kind: g.kind, fields: fieldsOf(g, pools) }, g);
           }),
           entries: L.entries.filter(isObj7).map(function(x) {
             return { id: x.id, genre: x.genre, name: x.name, values: x.values, action: x.action === void 0 ? null : x.action, hash: entryHash(x) };
@@ -6452,7 +6500,10 @@ var require_rules_core = __commonJS({
         var ctx0 = { res, resources, states, types, stats, combat: raw.combat === true, progression: raw.progression === true };
         var pools = poolsOfCtx(ctx0);
         var genres = raw.genres.slice(0, LIB.genres + 1).map(function(g) {
-          return isObj7(g) ? { id: g.id, name: g.name, kind: g.kind, fields: g.kind === "custom" ? g.fields : [] } : g;
+          if (!isObj7(g)) return g;
+          var c = { id: g.id, name: g.name, kind: g.kind, fields: g.kind === "custom" ? g.fields : [] };
+          if (g.maker !== void 0) c.maker = g.maker;
+          return c;
         });
         var entries = raw.entries.slice(0, LIB.entries + 1).map(function(x) {
           return isObj7(x) ? { id: x.id, genre: x.genre, name: x.name, values: x.values, action: x.action === void 0 ? null : x.action } : x;
@@ -6471,7 +6522,7 @@ var require_rules_core = __commonJS({
         });
         return JSON.parse(JSON.stringify({
           genres: genres.map(function(g) {
-            return { id: g.id, name: cleanName(g.name), kind: g.kind, fields: fieldsOf(g, pools) };
+            return withMaker({ id: g.id, name: cleanName(g.name), kind: g.kind, fields: fieldsOf(g, pools) }, g);
           }),
           entries: entries.map(function(x) {
             return { id: x.id, genre: x.genre, name: cleanName(x.name), values: x.values, action: x.action, hash: entryHash(x) };
@@ -6708,6 +6759,34 @@ var require_rules_core = __commonJS({
         });
         return ok ? out : null;
       }
+      function climbProblems(ctx, level, value, adds, features) {
+        var out = [], a = isObj7(adds) ? adds : {};
+        var after = function(k) {
+          return (Number(value(k)) || 0) + (has2(a, k) ? Number(a[k]) || 0 : 0);
+        };
+        var C2 = isObj7(ctx) && isObj7(ctx.ceiling) ? ctx.ceiling : null;
+        var sumOf = function(k) {
+          return C2.totals[k].reduce(function(s, x) {
+            return s + after(x);
+          }, 0);
+        };
+        if (C2) {
+          var max = C2.base + C2.perLevel * level;
+          Object.keys(C2.totals).forEach(function(k) {
+            var t = sumOf(k);
+            if (t > max) out.push({ code: "ceiling", key: k, total: t, max });
+          });
+        }
+        (Array.isArray(features) ? features : []).forEach(function(id) {
+          var f = (isObj7(ctx) && Array.isArray(ctx.features) ? ctx.features : []).filter(function(x) {
+            return isObj7(x) && x.id === id;
+          })[0];
+          if (!f || !isObj7(f.requires)) return;
+          var k = f.requires.key, v = C2 && has2(C2.totals, k) ? sumOf(k) : after(k);
+          if (v < f.requires.min) out.push({ code: "requires", id, name: f.name, key: k, min: f.requires.min, value: v });
+        });
+        return out;
+      }
       function progressCtx(rules) {
         var P = rules.progression, t = progTargets(rules), names = {};
         Object.keys(t).forEach(function(k) {
@@ -6727,6 +6806,7 @@ var require_rules_core = __commonJS({
           purchases: P.purchases,
           use: P.use,
           features: P.features,
+          ceiling: isObj7(P.ceiling) ? P.ceiling : null,
           targets: t,
           keys: progKeys(rules),
           names,
@@ -6766,7 +6846,7 @@ var require_rules_core = __commonJS({
         valuesList.forEach(function(k) {
           values[k] = true;
         });
-        var prog = { xp: raw.xp === void 0 ? null : raw.xp, levels: raw.levels === void 0 ? null : raw.levels, purchases: raw.purchases === void 0 ? null : raw.purchases, use: raw.use === void 0 ? null : raw.use, features: raw.features };
+        var prog = { xp: raw.xp === void 0 ? null : raw.xp, levels: raw.levels === void 0 ? null : raw.levels, purchases: raw.purchases === void 0 ? null : raw.purchases, use: raw.use === void 0 ? null : raw.use, features: raw.features, ceiling: raw.ceiling === void 0 ? null : raw.ceiling };
         var errs = [];
         validateProgression({ progression: prog }, errs, { targets, values, res: resolutions, skills, rank, levelKey, levelMax: levelKey === null ? null : raw.levelMax, libFeat: raw.libFeat === true });
         if (errs.length) return null;
@@ -6775,7 +6855,7 @@ var require_rules_core = __commonJS({
         Object.keys(targets).concat(levelKey ? [levelKey] : [], isObj7(prog.xp) ? [prog.xp.id] : []).forEach(function(k) {
           names[k] = typeof nm[k] === "string" && cleanName(nm[k]) ? cleanName(nm[k]) : k;
         });
-        return JSON.parse(JSON.stringify({ xp: prog.xp, levels: prog.levels, levelKey, levelMax: levelKey === null ? null : raw.levelMax, purchases: prog.purchases, use: prog.use, features: prog.features, targets, keys, names, skillRank: rank, skills, values: valuesList, libFeat: raw.libFeat === true }));
+        return JSON.parse(JSON.stringify({ xp: prog.xp, levels: prog.levels, levelKey, levelMax: levelKey === null ? null : raw.levelMax, purchases: prog.purchases, use: prog.use, features: prog.features, ceiling: prog.ceiling, targets, keys, names, skillRank: rank, skills, values: valuesList, libFeat: raw.libFeat === true }));
       }
       function effectCtx(rules) {
         return JSON.parse(JSON.stringify({
@@ -7596,12 +7676,26 @@ var require_rules_core = __commonJS({
         var d = L ? byId(rules.derived, L.key) : null;
         return d && isObj7(d.recipe) && isInt2(d.recipe.max, 2, LIMITS2.add) ? { key: L.key, max: d.recipe.max } : null;
       }
+      var v3core;
+      function v3() {
+        if (v3core !== void 0) return v3core;
+        v3core = null;
+        try {
+          var file = [".", "rules-v3.js"].join("/");
+          if (typeof module2 === "object" && module2 && typeof module2.require === "function") v3core = require(file);
+        } catch (e) {
+          v3core = null;
+        }
+        if (!v3core && typeof self !== "undefined" && self.TTRulesV3) v3core = self.TTRulesV3;
+        return v3core;
+      }
       function validateCreation(rules, errs) {
         var c = rules.creation;
         var e = function(p, key, vars) {
           errs.push({ path: "creation" + (p ? "." + p : ""), message: say2(key, vars) });
         };
         if (!isObj7(c)) return e("", "rules.v.crea");
+        if (c.build !== void 0 && !(v3() && v3().cleanBuild(c.build))) e("build", "rules.v.creaBuild");
         if (c.order !== void 0 && ORDERS.indexOf(c.order) < 0) e("order", "rules.v.creaOrder");
         if (c.skills !== void 0 && c.skills !== null) {
           var sk = isObj7(rules.skills) && rules.skills.rank === "trained" && Array.isArray(rules.skills.list) ? rules.skills.list.filter(isObj7).map(function(x) {
@@ -7685,7 +7779,8 @@ var require_rules_core = __commonJS({
             return isObj7(a) && typeof a.id === "string" && KEY_RE.test(a.id);
           }).slice(0, CREA.ask).map(function(a) {
             return { id: a.id, name: cleanName(a.name) || a.id };
-          })
+          }),
+          build: c.build !== void 0 && v3() ? v3().cleanBuild(c.build) : null
         }));
       }
       function cleanCreationCtx(raw) {
@@ -7717,6 +7812,11 @@ var require_rules_core = __commonJS({
         if (!Array.isArray(raw.ask) || raw.ask.length > CREA.ask || !raw.ask.every(function(a) {
           return isObj7(a) && typeof a.id === "string" && KEY_RE.test(a.id);
         })) return null;
+        var build3 = null;
+        if (raw.build !== void 0 && raw.build !== null) {
+          build3 = v3() ? v3().cleanBuild(raw.build) : null;
+          if (!build3) return null;
+        }
         if (!ok) return null;
         var names = {};
         if (sk) sk.among.forEach(function(id) {
@@ -7735,11 +7835,13 @@ var require_rules_core = __commonJS({
           }),
           ask: raw.ask.map(function(a) {
             return { id: a.id, name: cleanName(a.name) || a.id };
-          })
+          }),
+          build: build3
         }));
       }
       function creationPlan(ctx) {
         var steps = [{ id: "identity", ask: ctx.ask }];
+        if (ctx.build) steps.push({ id: "build", build: ctx.build });
         if (ctx.stats && ctx.stats.gen) steps.push({ id: "stats", method: ctx.stats.gen.method, gen: ctx.stats.gen, order: ctx.order, list: ctx.stats.list, min: ctx.stats.min, max: ctx.stats.max, rolled: has2(ROLLED, ctx.stats.gen.method) });
         if (ctx.skills) steps.push({ id: "skills", pick: ctx.skills.pick, among: ctx.skills.among, names: ctx.skills.names });
         if (ctx.level > 1) steps.push({ id: "start", level: ctx.level, levelKey: ctx.levelKey });
@@ -7771,8 +7873,8 @@ var require_rules_core = __commonJS({
           return v === y[i];
         });
       }
-      function readCreation(ctx, answers, rolled, visible) {
-        var a = isObj7(answers) ? answers : {}, errors = [], writes = { name: "", identity: {}, stats: {}, skills: [], picks: [] };
+      function readCreation(ctx, answers, rolled, visible, drawn) {
+        var a = isObj7(answers) ? answers : {}, errors = [], writes = { name: "", identity: {}, stats: {}, skills: [], picks: [], build: null };
         var fault = function(key, vars) {
           errors.push(say2(key, vars));
         };
@@ -7785,6 +7887,11 @@ var require_rules_core = __commonJS({
           if (typeof v !== "string" || v.length > CREA.askText) fault("rules.c.tooLong", { name: f.name, max: CREA.askText });
           else writes.identity[f.id] = v.replace(/[<>]/g, "").trim();
         });
+        if (ctx.build) {
+          var b = v3() ? v3().readBuild(ctx.build, a.build, drawn) : { ok: false, errors: ["core"] };
+          if (b.ok) writes.build = b.writes;
+          else fault("rules.c.build", { codes: b.errors.slice(0, 8).join(", ") });
+        }
         var st = ctx.stats;
         if (st && st.gen) {
           var ids = st.list.map(function(x) {
@@ -7867,6 +7974,7 @@ var require_rules_core = __commonJS({
         return errors.length ? { ok: false, errors } : { ok: true, writes };
       }
       return {
+        advanced: v3,
         FAMILIES,
         LIMITS: LIMITS2,
         ID_RE: ID_RE3,
@@ -7957,6 +8065,7 @@ var require_rules_core = __commonJS({
         outline,
         levelPlan,
         readChoices,
+        climbProblems,
         progressCtx,
         cleanProgressCtx,
         PROG_KINDS,
@@ -8932,14 +9041,14 @@ var require_builder_core = __commonJS({
         var warn = function(id, message2) {
           warnings.push({ id: id || null, message: message2 });
         };
-        if (!isObj7(doc) || doc.v !== 1 && doc.v !== 2) {
+        if (!isObj7(doc) || doc.v !== 1 && doc.v !== 2 && doc.v !== 3) {
           err(null, "Document illisible.");
           return { ok: false, errors, warnings };
         }
         if (doc.density !== void 0 && DENSITIES.indexOf(doc.density) < 0) err(null, say2("builder.density.bad"));
         var resolutions = {};
         if (doc.rules !== void 0) {
-          if (doc.v !== 2) err("rules", say2("builder.rules.needV2"));
+          if (doc.v !== 2 && doc.v !== 3) err("rules", say2("builder.rules.needV2"));
           Rules.validateRules(doc.rules).forEach(function(e) {
             errors.push({ id: "rules", path: e.path, message: e.message });
           });
@@ -9817,6 +9926,9 @@ var require_builder_core = __commonJS({
           out.resolve = { rules: { resolution: doc.rules.resolution, rolls: doc.rules.rolls || [] }, sites };
         }
         var wanted = [];
+        if (doc && doc.v === 3 && isObj7(doc.rules) && isObj7(doc.rules.opposed)) {
+          out.opposed = JSON.parse(JSON.stringify(doc.rules.opposed));
+        }
         if (doc && isObj7(doc.rules) && isObj7(doc.rules.combat) && !Rules.validateRules(doc.rules).length) {
           var cr = doc.rules;
           out.combat = {
@@ -11120,6 +11232,15 @@ var require_fr2 = __commonJS({
       "library.title": "Biblioth\xE8que",
       "library.updateTitle": "Une version plus r\xE9cente existe : mettre \xE0 jour",
       "library.updated": "{name} mis \xE0 jour.",
+      "library.maker.model": "Partir d\u2019un mod\xE8le",
+      "library.maker.type": "Type de sort",
+      "library.maker.tier": "Palier",
+      "library.maker.state": "\xC9tat",
+      "library.maker.made": "Effet {effect} \xB7 {mana} mana",
+      "library.maker.no.type": "Choisis un type.",
+      "library.maker.no.tier": "Ce palier n\u2019existe pas pour ce type.",
+      "library.maker.no.state": "Choisis l\u2019\xE9tat que le sort impose.",
+      "library.maker.no.other": "Ce sort ne tient pas (options).",
       "lightEngine.lighter": "\xC9clairage all\xE9g\xE9 pour rester fluide.",
       "lightingPanel.asPlayers": "Voir comme les joueurs",
       "lightingPanel.notSaved": "L\u2019\xE9clairage n\u2019a pas \xE9t\xE9 enregistr\xE9 par la table : il revient \xE0 son dernier \xE9tat enregistr\xE9.",
@@ -12717,7 +12838,440 @@ var require_fr2 = __commonJS({
       "build.scene.import": "Importer murs et lumi\xE8res",
       "build.scene.snap": "Aimanter \xE0 la grille",
       "build.scene.snapWords": "Les points se posent sur la grille",
-      "lightingPanel.toBuild": "Murs, portes, lumi\xE8res : outil Construire"
+      "lightingPanel.toBuild": "Murs, portes, lumi\xE8res : outil Construire",
+      "creation.step.build": "H\xE9ros",
+      "creation.guide.welcome": "Quel nom porteras-tu ?",
+      "creation.guide.even": "R\xE9partir \xE0 parts \xE9gales",
+      "creation.guide.plus": "Augmenter {stat}",
+      "creation.guide.minus": "R\xE9duire {stat}",
+      "creation.guide.gifts": "Traits",
+      "creation.guide.gear": "Origines et \xE9quipement",
+      "creation.guide.identity": "Nom du personnage",
+      "creation.guide.step": "\xC9tape {n} sur {total}",
+      "creation.guide.points": "Caract\xE9ristiques",
+      "creation.guide.hint": "Choisis une race pour d\xE9couvrir ses particularit\xE9s.",
+      "creation.guide.book": "Grimoire",
+      "creation.guide.empty": "Choisis un mod\xE8le ou compose ton sort, puis ajoute-le ici.",
+      "creation.guide.result": "Total",
+      "creation.guide.base": "Base",
+      "creation.b.h.race": "Race",
+      "creation.b.h.points": "R\xE9partition",
+      "creation.b.h.traits": "D\xE9savantages et avantages",
+      "creation.b.h.flaws": "D\xE9savantages",
+      "creation.b.h.advantages": "Avantages",
+      "creation.b.h.spells": "Sorts",
+      "creation.b.h.texts": "Histoire",
+      "creation.b.raceStat": "Stat de la race",
+      "creation.b.left": "Reste : {n} sur {budget}",
+      "creation.b.bound": "De {min} \xE0 {max} apr\xE8s la race",
+      "creation.b.balance": "Avantages {a} \xB7 d\xE9savantages {f} sur {max} ({count} sur {maxCount})",
+      "creation.b.hp": "PV {n}",
+      "creation.b.mana": "Mana {n}",
+      "creation.b.magic": "Points de magie : {left} sur {points}",
+      "creation.b.draw": "Tirer au d{n}",
+      "creation.b.drawnIs": "Tir\xE9 : {name}",
+      "creation.b.addSpell": "Ajouter le sort",
+      "creation.b.model": "Partir d\u2019un mod\xE8le",
+      "creation.b.spellNamePh": "Nom du sort",
+      "creation.b.type": "Type",
+      "creation.b.tier": "Palier",
+      "creation.b.state": "\xC9tat",
+      "creation.b.remove": "Retirer",
+      "creation.b.noStack": "{advantage} ne se cumule pas avec {with} : les deux sont permis, leurs effets ne s\u2019additionnent pas.",
+      "creation.b.cost": "{n} pt",
+      "creation.b.gain": "+{n} pt",
+      "creation.b.preview": "{effect} \xB7 {mana} mana",
+      "creation.b.choose": "Choisir\u2026",
+      "creation.b.astrolabe": "Astrolabe des stats : {list}",
+      "creation.b.points": "R\xE9partis exactement {budget} points.",
+      "creation.b.bounds": "{name} doit rester entre {min} et {max} apr\xE8s la race.",
+      "creation.b.unpaid": "Chaque point d\u2019avantage se paie avec un point de d\xE9savantage.",
+      "creation.b.flawCount": "Pas plus de {max} d\xE9savantages.",
+      "creation.b.flawPoints": "Pas plus de {max} points de d\xE9savantages.",
+      "creation.b.twice": "{name} est pris deux fois.",
+      "creation.b.replaces": "{a} remplace {b} : garde l\u2019un des deux.",
+      "creation.b.forbidden": "{a} et {b} ne vont pas ensemble.",
+      "creation.b.unknown": "Choix inconnu : {name}.",
+      "creation.b.race": "Choisis une race.",
+      "creation.b.choiceStat": "Choisis la stat de ta race.",
+      "creation.b.list": "Choisis : {name}.",
+      "creation.b.drawn": "Le tirage est gard\xE9 : garde ce qui est sorti.",
+      "creation.b.magicPoints": "Tes sorts co\xFBtent plus de points de magie que tu n\u2019en as.",
+      "creation.b.spellName": "Donne un nom \xE0 chaque sort.",
+      "creation.b.spellTier": "{name} : palier {max} au plus \xE0 ce niveau.",
+      "creation.b.sourceType": "{name} : ta source de pouvoir interdit ce type.",
+      "creation.b.spell": "{name} : ce sort ne tient pas (type, options ou \xE9tat).",
+      "creation.b.text": "{name} : {max} caract\xE8res au plus.",
+      "creation.b.other": "Refus\xE9 ({code}).",
+      "opposed.open": "Combat par camps",
+      "opposed.battle": "Conseil de guerre",
+      "opposed.round": "Tour",
+      "opposed.side": "Camp",
+      "opposed.close": "Fermer",
+      "opposed.join": "Ajouter au camp",
+      "opposed.hero": "H\xE9ros",
+      "opposed.enemy": "Ennemi",
+      "opposed.boss": "Boss",
+      "opposed.start": "Lancer l\u2019initiative",
+      "opposed.end": "Clore le combat",
+      "opposed.next": "Passer la main",
+      "opposed.undo": "Annuler la derni\xE8re action",
+      "opposed.timeout": "D\xE9lai de r\xE9ponse",
+      "opposed.default": "D\xE9fense par d\xE9faut",
+      "opposed.remove": "Retirer",
+      "opposed.hour": "Repos \xB7 1 h",
+      "opposed.night": "Nuit compl\xE8te",
+      "opposed.ready": "Ajoute une fiche \xE0 chaque camp depuis son onglet Combat.",
+      "opposed.action": "Actions",
+      "opposed.hp": "PV",
+      "opposed.mana": "Mana",
+      "opposed.momentum": "\xC9lan",
+      "opposed.fatigue": "Fatigue",
+      "opposed.shield": "Bouclier",
+      "opposed.attack": "Attaquer",
+      "opposed.target": "Cible",
+      "opposed.weapon": "Arme",
+      "opposed.taunt": "Provoquer",
+      "opposed.exposed": "D\xE9stabiliser",
+      "opposed.breath": "Reprendre son souffle",
+      "opposed.second": "Action suppl\xE9mentaire \xB7 3 \xC9lan",
+      "opposed.rally": "Rallier",
+      "opposed.move": "Se d\xE9placer",
+      "opposed.stand": "Se relever",
+      "opposed.treat": "Panser",
+      "opposed.extinguish": "\xC9teindre",
+      "opposed.state": "Appliquer",
+      "opposed.clear": "Retirer l\u2019\xE9tat",
+      "opposed.effects": "\xC9tats et arbitrage",
+      "opposed.rank": "Rang",
+      "opposed.source": "Source",
+      "opposed.risk": "R\xE9compenser un risque",
+      "opposed.down": "\xC0 terre, hors combat",
+      "opposed.last": "Dernier tour",
+      "opposed.dead": "Mort",
+      "opposed.guard": "Parer pour un alli\xE9 proche",
+      "opposed.pass": "Laisser d\xE9fendre",
+      "opposed.defend": "Choisir la d\xE9fense",
+      "opposed.dodge": "Esquiver",
+      "opposed.parry": "Parer",
+      "opposed.absorb": "Encaisser",
+      "opposed.spell": "Impossible contre un sort",
+      "opposed.reroll": "Relancer \xB7 1 \xC9lan",
+      "opposed.keep": "Garder le d\xE9",
+      "opposed.fall": "Tomber",
+      "opposed.refuse": "Refuser de tomber",
+      "opposed.scar": "D\xE9cris ta Cicatrice",
+      "opposed.warning": "Au troisi\xE8me refus, il te reste un dernier tour.",
+      "opposed.margin": "Marge",
+      "opposed.miss": "D\xE9fense r\xE9ussie",
+      "opposed.riposte": "Riposte",
+      "opposed.armor": "Armure",
+      "opposed.damage": "d\xE9g\xE2ts",
+      "opposed.lost": "PV perdus",
+      "opposed.error": "Action refus\xE9e. V\xE9rifie la cible, les ressources et le tour actif.",
+      "opposed.stat": "Attribut",
+      "opposed.caster": "Sort",
+      "opposed.double": "Double",
+      "opposed.fumble": "D\xE9sastre",
+      "opposed.miracle": "Miracle",
+      "opposed.taken": "Coup subi",
+      "opposed.overflow": "\xC9lan perdu au plafond",
+      "opposed.initiative": "Initiative",
+      "opposed.other": "Autres actions",
+      "opposed.save": "R\xE9gler",
+      "opposed.wait": "En attente",
+      "opposed.turn": "\xC0 toi de jouer",
+      "opposed.details": "D\xE9tail des jets",
+      "opposed.complication": "Complication",
+      "opposed.exploit": "Exploit",
+      "opposed.heal": "Soins",
+      "opposed.free": "Pacte \xB7 gratuit",
+      "opposed.more": "Autres cibles",
+      "opposed.flash": "\xC9clair \xB7 d\xE9placement",
+      "opposed.poison": "Force du poison",
+      "opposed.saved": "Poison dissip\xE9",
+      "opposed.failed": "Poison actif",
+      "opposed.life": "Payer en PV",
+      "opposed.overcharge": "Surcharge",
+      "opposed.redirect": "Surcharge \xE9chapp\xE9e \xB7 cible du MJ",
+      "opposed.thread": "Tirer le Fil",
+      "opposed.invite": "Invitation au Fil",
+      "opposed.accept": "Rejoindre",
+      "opposed.decline": "Passer",
+      "opposed.cancel": "Annuler le Fil",
+      "opposed.circle": "Cercle",
+      "opposed.combo": "Combo de l\xE9gende",
+      "opposed.legend": "Inscrire sur les fiches",
+      "opposed.bond": "Lier les h\xE9ros",
+      "opposed.unlink": "D\xE9lier",
+      "opposed.choose": "Choisis jusqu\u2019\xE0 trois alli\xE9s. Chacun engage une action et au plus un \xC9lan.",
+      "opposed.waiting": "R\xE9ponses attendues",
+      "opposed.broken": "Fil bris\xE9",
+      "opposed.cost": "1 action",
+      "opposed.declined": "Fil annul\xE9 \xB7 aucune d\xE9pense",
+      "opposed.fx": "Effets du Fil",
+      "opposed.savedCombo": "Combo gratuit \xB7 une fois par combat",
+      "opposed.ambush": "Surprise",
+      "opposed.surprised": "Surpris",
+      "opposed.normal": "Combat normal",
+      "opposed.hide": "Se cacher",
+      "opposed.escape": "Fuite",
+      "opposed.door": "Tenir la porte",
+      "opposed.counter": "Attaque de poursuite",
+      "opposed.position": "Placement et fuite",
+      "opposed.high": "En hauteur",
+      "opposed.openField": "\xC0 d\xE9couvert",
+      "opposed.light": "Couvert l\xE9ger",
+      "opposed.strong": "Bon couvert",
+      "opposed.full": "Couvert total",
+      "opposed.helpers": "Aides",
+      "opposed.sacrifices": "Sacrifices",
+      "opposed.success": "R\xE9ussite",
+      "opposed.failure": "\xC9chec",
+      "opposed.fled": "\xC9chapp\xE9",
+      "opposed.clean": "Sans laisser de trace",
+      "opposed.trail": "Piste visible",
+      "opposed.result": "R\xE9sultat",
+      "opposed.readyThread": "Fil pr\xEAt",
+      "opposed.ally": "PNJ alli\xE9",
+      "opposed.betray": "Lien trahi \xB7 5 \xC9lan au prochain combat",
+      "opposed.linked": "Lien gratuit",
+      "opposed.need": "\xC9lan insuffisant",
+      "opposed.workshop": "Atelier des ennemis",
+      "opposed.minion": "Sbire",
+      "opposed.soldier": "Soldat",
+      "opposed.elite": "\xC9lite",
+      "opposed.ceiling": "Plafond",
+      "opposed.reference": "PV de r\xE9f\xE9rence",
+      "opposed.recruit": "Ajouter au combat",
+      "opposed.foeName": "Nom de l\u2019ennemi",
+      "opposed.quantity": "Nombre",
+      "opposed.foeRank": "Type d\u2019ennemi",
+      "opposed.noArmor": "Sans armure",
+      "opposed.phase": "Phase",
+      "opposed.notes": "D\xE9cor, strat\xE9gie ou intention \xB7 priv\xE9",
+      "opposed.discover": "Br\xE8che",
+      "opposed.breche": "Br\xE8ches",
+      "opposed.estimate": "Victoire estim\xE9e pour 4 h\xE9ros face \xE0 cette s\xE9lection seule",
+      "opposed.without": "Sans le Fil",
+      "opposed.withThread": "Avec le Fil",
+      "opposed.noStudy": "Pas de simulation pour cette s\xE9lection",
+      "opposed.adjust": "Corriger les PV",
+      "opposed.hazard": "Danger",
+      "opposed.minorRisk": "Mineur",
+      "opposed.seriousRisk": "S\xE9rieux",
+      "opposed.majorRisk": "Grave",
+      "opposed.lethalRisk": "Mortel",
+      "opposed.trigger": "R\xE9soudre le danger",
+      "opposed.hazardRule": "R\xE9ussite \xB7 d\xE9g\xE2ts divis\xE9s par deux. Ignore l\u2019armure.",
+      "opposed.forcePhase": "Forcer la phase suivante",
+      "opposed.rating": "Stats",
+      "opposed.foeSide": "Camp adverse",
+      "opposed.bonusFoe": "\xC9cart au plafond",
+      "opposed.saveStat": "Stat de sauvegarde",
+      "opposed.phaseGain": "\xC9lan gagn\xE9 par h\xE9ros",
+      "opposed.drop": "Chute \xB7 hauteur en m\xE8tres",
+      "opposed.drown": "Noyade \xB7 tour d\u2019immersion",
+      "opposed.void": "Vide des \xE9toiles \xB7 tour d\u2019exposition",
+      "opposed.hunger": "Privation \xB7 +1 \xC9puis\xE9",
+      "opposed.climate": "Froid ou chaleur \xB7 difficult\xE9 horaire",
+      "opposed.exposure": "Hauteur, tour ou difficult\xE9",
+      "opposed.safeTime": "Tours sans d\xE9g\xE2ts",
+      "opposed.peril": "Type de danger",
+      "opposed.world": "Danger du monde",
+      "opposed.story": "Hors combat",
+      "opposed.debate": "Joute sociale",
+      "opposed.challenge": "D\xE9fi",
+      "opposed.pursuit": "Poursuite",
+      "opposed.party": "Jet de groupe",
+      "opposed.aid": "Entraide",
+      "opposed.pact": "Contrat",
+      "opposed.storyTitle": "Nom de la sc\xE8ne ou de l\u2019interlocuteur",
+      "opposed.difficulty": "Opposition",
+      "opposed.begin": "Ouvrir la sc\xE8ne",
+      "opposed.finishScene": "Clore la sc\xE8ne",
+      "opposed.resolve": "R\xE9solution",
+      "opposed.patience": "Patience",
+      "opposed.desire": "Envie",
+      "opposed.fear": "Peur",
+      "opposed.secret": "Secret",
+      "opposed.reveal": "R\xE9v\xE9ler",
+      "opposed.privateNote": "Note priv\xE9e du MJ",
+      "opposed.goal": "Objectif",
+      "opposed.problems": "Complications",
+      "opposed.expired": "Le temps est \xE9coul\xE9",
+      "opposed.yes": "Oui, sans r\xE9serve",
+      "opposed.conditional": "Oui, \xE0 une condition",
+      "opposed.no": "Non, il faudra un fait nouveau",
+      "opposed.advantage": "Passage avec avantage",
+      "opposed.setback": "Passage avec complication",
+      "opposed.sideA": "Le camp A l\u2019emporte",
+      "opposed.sideB": "Le camp B l\u2019emporte",
+      "opposed.pledge": "Pr\xEAter main-forte",
+      "opposed.withdrawAid": "Retirer mon aide",
+      "opposed.rescue": "Tendre la main \xB7 1 \xC9lan",
+      "opposed.offer": "Proposer ce prix",
+      "opposed.price": "Prix",
+      "opposed.paid": "Prix accept\xE9",
+      "opposed.acceptPrice": "Accepter le prix",
+      "opposed.press": "Convaincu ?",
+      "opposed.yieldHero": "C\xE9der \xB7 +2 \xC9lan",
+      "opposed.resist": "R\xE9sister",
+      "opposed.resistCost": "Ce que \xE7a me co\xFBte",
+      "opposed.award": "R\xE9plique marquante \xB7 +1 \xC9lan",
+      "opposed.approach": "Approche",
+      "opposed.persuade": "Convaincre",
+      "opposed.charm": "Charmer",
+      "opposed.lie": "Mentir",
+      "opposed.intimidate": "Intimider",
+      "opposed.moveHeart": "\xC9mouvoir",
+      "opposed.provoke": "Provoquer",
+      "opposed.observe": "Observer",
+      "opposed.play": "Lancer",
+      "opposed.repeat": "R\xE9p\xE9tition \xB7 \u221220",
+      "opposed.domain": "Domaine pertinent \xB7 +20",
+      "opposed.noDomain": "Sans domaine",
+      "opposed.lever": "Levier d\xE9couvert",
+      "opposed.plain": "Sans levier",
+      "opposed.sealed": "Contrat scell\xE9",
+      "opposed.sign": "Signer librement",
+      "opposed.reject": "Refuser",
+      "opposed.names": "Vrais noms des signataires",
+      "opposed.promise": "Promesse",
+      "opposed.term": "Terme",
+      "opposed.tierPact": "Force du contrat",
+      "opposed.small": "Petit",
+      "opposed.great": "Grand",
+      "opposed.absolute": "Absolu",
+      "opposed.release": "Mettre fin au contrat",
+      "opposed.balanced": "Prix \xE9quitable et volont\xE9s libres",
+      "opposed.waitingGM": "Le MJ choisit un levier \xE0 r\xE9v\xE9ler",
+      "opposed.storyWaiting": "En attente de",
+      "opposed.sharedRisk": "D\xE9sastre partag\xE9 avec les aides",
+      "opposed.partnersStory": "Participants",
+      "opposed.pactLimit": "Un grand et un absolu au maximum par h\xE9ros.",
+      "opposed.supportStory": "Aide \xB7 +10",
+      "opposed.threadStory": "Fil \xB7 +20 pour 1 \xC9lan chacun",
+      "opposed.needSides": "Inscrire un h\xE9ros dans chaque camp.",
+      "opposed.aidRule": "Domaine pertinent ou moiti\xE9 de la stat du meneur.",
+      "opposed.answerStory": "\xC0 toi de d\xE9cider",
+      "opposed.storyBook": "Contrats en cours",
+      "opposed.storyTalk": "Joue ta r\xE9plique, puis choisis ton approche.",
+      "opposed.storyPrivate": "Priv\xE9 jusqu\u2019\xE0 r\xE9v\xE9lation",
+      "opposed.storyOutcome": "R\xE9sultat",
+      "opposed.storyError": "V\xE9rifie les participants, les champs et les ressources disponibles.",
+      "opposed.refusedStory": "Proposition refus\xE9e",
+      "opposed.war": "Bataille",
+      "opposed.sea": "Combat naval",
+      "opposed.front": "Arm\xE9es et navires",
+      "opposed.army": "Arm\xE9e",
+      "opposed.ship": "Navire",
+      "opposed.charge": "Charger",
+      "opposed.hold": "Tenir",
+      "opposed.flank": "Contourner",
+      "opposed.retreat": "Se replier",
+      "opposed.heart": "C\u0153ur",
+      "opposed.helm": "Barre \xB7 esquiver",
+      "opposed.guns": "Canons \xB7 tirer",
+      "opposed.watch": "Vigie \xB7 viser",
+      "opposed.repair": "Cale \xB7 r\xE9parer",
+      "opposed.deck": "Pont \xB7 repousser",
+      "opposed.general": "Frapper le g\xE9n\xE9ral",
+      "opposed.leaderWar": "G\xE9n\xE9ral",
+      "opposed.duel": "D\xE9fier un champion",
+      "opposed.gate": "Ouvrir une br\xE8che",
+      "opposed.standWar": "Tenir un passage",
+      "opposed.saveUnit": "Sauver une compagnie",
+      "opposed.infiltrate": "Infiltrer la cit\xE9",
+      "opposed.wall": "Muraille",
+      "opposed.starve": "Affamer \xB7 semaine",
+      "opposed.breach": "Percer le mur",
+      "opposed.order": "Ordre secret",
+      "opposed.lockOrder": "Sceller l\u2019ordre",
+      "opposed.orders": "Ordres",
+      "opposed.ordersWait": "En attente des ordres",
+      "opposed.clash": "R\xE9soudre le choc",
+      "opposed.deed": "Sc\xE8ne de h\xE9ros",
+      "opposed.station": "Prendre le poste",
+      "opposed.weak": "Point faible \xB7 +20",
+      "opposed.fire": "Incendie",
+      "opposed.boarded": "Abordage",
+      "opposed.hull": "Coque",
+      "opposed.loss": "Pertes",
+      "opposed.prisoners": "Sort des prisonniers",
+      "opposed.memory": "Qui est revenu ou tomb\xE9 ?",
+      "opposed.winner": "Victoire",
+      "opposed.drawWar": "Ind\xE9cis",
+      "opposed.finishWar": "Conclure",
+      "opposed.nextSea": "Tour suivant",
+      "opposed.warSize": "Effectif",
+      "opposed.warRank": "Formation",
+      "opposed.warLaunch": "D\xE9ployer",
+      "opposed.warGM": "Ma\xEEtre du jeu",
+      "opposed.militia": "Milice",
+      "opposed.soldiers": "Soldats",
+      "opposed.warLegend": "L\xE9gende",
+      "opposed.boat": "Barque arm\xE9e",
+      "opposed.warship": "Vaisseau de guerre",
+      "opposed.countered": "Ordre contr\xE9",
+      "opposed.union": "Proposer la fusion",
+      "opposed.fusion": "Fusion",
+      "opposed.method": "Savoir comment faire \xB7 priv\xE9 MJ",
+      "opposed.voice": "Tous \xE0 port\xE9e de voix",
+      "opposed.trust": "Ce que je confie aux autres",
+      "opposed.detailUnion": "Ma contribution \xE0 la voix ou \xE0 l\u2019apparence",
+      "opposed.signature": "Signature",
+      "opposed.pilot": "Qui agit ?",
+      "opposed.joinUnion": "Fusionner \xB7 3 \xC9lan",
+      "opposed.cancelUnion": "Annuler la fusion",
+      "opposed.lostUnion": "D\xE9saccord apr\xE8s le d\xE9compte \xB7 perdre l\u2019action",
+      "opposed.arc": "Nouvel arc \xB7 rendre la fusion disponible",
+      "opposed.unionRule": "2 \xE0 4 h\xE9ros du m\xEAme camp, 3 \xC9lan et une action disponible chacun. R\xE9ussir d\u2019abord un d\xE9fi 120 ensemble.",
+      "opposed.unionRemaining": "Tours de fusion",
+      "opposed.unionName": "Nom de la fusion",
+      "opposed.unionKnown": "D\xE9fi 120 r\xE9ussi",
+      "opposed.unionVotes": "Choisissez la m\xEAme d\xE9fense ensemble.",
+      "opposed.unionMemory": "Confidences",
+      "opposed.unionVoteWait": "En attente du groupe",
+      "opposed.scaleError": "V\xE9rifie les camps, les choix et les actions restantes.",
+      "opposed.scaleCrew": "\xC9quipage et h\xE9ros",
+      "opposed.shipDefault": "D\xE9fense sans timonier",
+      "opposed.siegeGoal": "Passage int\xE9rieur",
+      "opposed.warPower": "Assaut / Tenue / C\u0153ur",
+      "opposed.warScene": "Jouer la sc\xE8ne",
+      "opposed.warLog": "Journal du front",
+      "opposed.lostSide": "D\xE9route",
+      "opposed.warHelp": "Le MJ r\xE9sout le choc apr\xE8s les sc\xE8nes des h\xE9ros.",
+      "opposed.trialFusion": "\xC9preuve de fusion \xB7 objectif 120",
+      "opposed.crewBoost": "Pont \xB7 galvaniser",
+      "opposed.inspiredCrew": "\xC9quipage galvanis\xE9",
+      "opposed.challengeReady": "\xC9preuve acquise pour ce groupe",
+      "opposed.aftermath": "Apr\xE8s la bataille",
+      "opposed.unionReserve": "Cette action appartient \xE0 un autre participant.",
+      "opposed.codex": "Guide et entra\xEEnement",
+      "opposed.reader": "Livre des r\xE8gles",
+      "opposed.practice": "Entra\xEEnement solo",
+      "opposed.findRule": "Chercher dans le livre\u2026",
+      "opposed.noRule": "Aucun passage trouv\xE9.",
+      "opposed.hints": "Conseils \xE0 la premi\xE8re utilisation",
+      "opposed.helpKey": "Sur une action, utilise F1 ou le clic droit pour lire sa r\xE8gle.",
+      "opposed.soloNote": "Jets fixes \xB7 Aucun effet sur la table",
+      "opposed.lesson0": "Attaque avec L\xE9a. Ajoute le D100 \xE0 sa comp\xE9tence de 120 pour d\xE9passer la d\xE9fense adverse.",
+      "opposed.lesson1": "Ton attaque manque sa cible. D\xE9pense ton \xC9lan pour relancer ton d\xE9 en gardant celui de l\u2019ennemi.",
+      "opposed.lesson2": "Le double 88 rend ton \xC9lan et renforce le coup. \xC0 pr\xE9sent, d\xE9fends-toi contre une attaque de m\xEAl\xE9e.",
+      "opposed.lesson3": "Sana m\xE8ne le Fil. S\xE9lectionne ses deux partenaires puis lance l\u2019attaque. Chacun engage son action et 1 \xC9lan.",
+      "opposed.lesson4": "Victoire ! Les trois h\xE9ros ont r\xE9uni leurs d\xE9s contre une d\xE9fense r\xE9duite de 10 par la fatigue.",
+      "opposed.dodgeTip": "Agilit\xE9 \xB7 \xC9vite les d\xE9g\xE2ts",
+      "opposed.parryTip": "Force \xB7 Riposte d\xE8s 31 de marge",
+      "opposed.absorbTip": "Endurance \xB7 Moiti\xE9 des d\xE9g\xE2ts simples et +1 \xC9lan en cas de r\xE9ussite",
+      "opposed.replay": "Recommencer",
+      "opposed.toMap": "Retour \xE0 la carte",
+      "opposed.healthLeft": "PV",
+      "opposed.takenDrill": "D\xE9g\xE2ts re\xE7us",
+      "opposed.drillBonus": "Bonus du Fil",
+      "opposed.drillImpact": "D\xE9g\xE2ts",
+      "opposed.drillHeading": "Un tour jou\xE9",
+      "opposed.drillSound": "Sons d\u2019entra\xEEnement"
     };
   }
 });
@@ -16936,6 +17490,7 @@ var require_en2 = __commonJS({
       "rules.v.libFixedFields": "This genre\u2019s fields are set by the rules.",
       "rules.v.libRange": "The minimum must be below the maximum.",
       "rules.v.libOptions": "From 2 to {max} options, each once.",
+      "rules.v.libMaker": "Incomplete spell workshop: its table, its highest tier, and fields of the genre (numbers for the tier and the mana, text for the rest)",
       "rules.v.libGenre": "This genre does not exist.",
       "rules.v.libFeatureEntry": "Features are described in the Progression card.",
       "rules.v.libField": "This field does not exist in this genre.",
@@ -17091,6 +17646,13 @@ var require_en2 = __commonJS({
       "rules.v.creaPick": "A starting pick names a genre of the library (not the features).",
       "rules.v.creaPickTwice": "This genre already has its starting pick.",
       "rules.v.creaFilter": "The filter only names the genre's fields and their options.",
+      "rules.c.build": "Hero build refused: {codes}.",
+      "rules.v.creaBuild": "The creation set by the game (build) does not hold: check its tables.",
+      "rules.v.ceiling": "Ceiling: a base, a gain per level, and totals that add progression values.",
+      "rules.v.ceilingKey": "Ceiling: a total's name must be a free key, not already a value.",
+      "rules.v.requires": "Prerequisite: a progression value (or a ceiling total) and a whole minimum.",
+      "host.progress.ceiling": "Above the ceiling: {name} would be {total}, the ceiling at level {level} is {max}.",
+      "host.progress.requires": "{name} needs at least {min} in {key} (you would have {value}).",
       "rules.c.noName": "Give your character a name.",
       "rules.c.tooLong": "\xAB {name} \xBB: {max} characters at most.",
       "rules.c.rollFirst": "Roll your characteristics first.",
@@ -18193,6 +18755,15 @@ var require_en3 = __commonJS({
       "library.title": "Library",
       "library.updateTitle": "A newer version exists: update",
       "library.updated": "{name} updated.",
+      "library.maker.model": "Start from a model",
+      "library.maker.type": "Spell type",
+      "library.maker.tier": "Tier",
+      "library.maker.state": "State",
+      "library.maker.made": "Effect {effect} \xB7 {mana} mana",
+      "library.maker.no.type": "Choose a type.",
+      "library.maker.no.tier": "This tier does not exist for this type.",
+      "library.maker.no.state": "Choose the state the spell imposes.",
+      "library.maker.no.other": "This spell does not hold (options).",
       "lightEngine.lighter": "Lighting lightened to stay smooth.",
       "lightingPanel.asPlayers": "See as the players do",
       "lightingPanel.notSaved": "The table did not save the lighting: it goes back to its last saved state.",
@@ -19790,7 +20361,440 @@ var require_en3 = __commonJS({
       "build.scene.import": "Import walls and lights",
       "build.scene.snap": "Snap to the grid",
       "build.scene.snapWords": "Points land on the grid",
-      "lightingPanel.toBuild": "Walls, doors, lights: the Build tool"
+      "lightingPanel.toBuild": "Walls, doors, lights: the Build tool",
+      "creation.step.build": "Hero",
+      "creation.guide.welcome": "What name will you bear?",
+      "creation.guide.even": "Distribute evenly",
+      "creation.guide.plus": "Increase {stat}",
+      "creation.guide.minus": "Decrease {stat}",
+      "creation.guide.gifts": "Traits",
+      "creation.guide.gear": "Origins and equipment",
+      "creation.guide.identity": "Character name",
+      "creation.guide.step": "Step {n} of {total}",
+      "creation.guide.points": "Attributes",
+      "creation.guide.hint": "Choose a race to see its traits.",
+      "creation.guide.book": "Spellbook",
+      "creation.guide.empty": "Choose a model or create your own spell, then add it here.",
+      "creation.guide.result": "Total",
+      "creation.guide.base": "Base",
+      "creation.b.h.race": "Race",
+      "creation.b.h.points": "Points",
+      "creation.b.h.traits": "Flaws and advantages",
+      "creation.b.h.flaws": "Flaws",
+      "creation.b.h.advantages": "Advantages",
+      "creation.b.h.spells": "Spells",
+      "creation.b.h.texts": "Story",
+      "creation.b.raceStat": "Race stat",
+      "creation.b.left": "Left: {n} of {budget}",
+      "creation.b.bound": "From {min} to {max} after race",
+      "creation.b.balance": "Advantages {a} \xB7 flaws {f} of {max} ({count} of {maxCount})",
+      "creation.b.hp": "HP {n}",
+      "creation.b.mana": "Mana {n}",
+      "creation.b.magic": "Magic points: {left} of {points}",
+      "creation.b.draw": "Roll a d{n}",
+      "creation.b.drawnIs": "Rolled: {name}",
+      "creation.b.addSpell": "Add the spell",
+      "creation.b.model": "Start from a model",
+      "creation.b.spellNamePh": "Spell name",
+      "creation.b.type": "Type",
+      "creation.b.tier": "Tier",
+      "creation.b.state": "State",
+      "creation.b.remove": "Remove",
+      "creation.b.noStack": "{advantage} does not stack with {with}: both are allowed, their effects do not add up.",
+      "creation.b.cost": "{n} pt",
+      "creation.b.gain": "+{n} pt",
+      "creation.b.preview": "{effect} \xB7 {mana} mana",
+      "creation.b.choose": "Choose\u2026",
+      "creation.b.astrolabe": "Stats astrolabe: {list}",
+      "creation.b.points": "Spend exactly {budget} points.",
+      "creation.b.bounds": "{name} must stay between {min} and {max} after race.",
+      "creation.b.unpaid": "Each advantage point is paid with a flaw point.",
+      "creation.b.flawCount": "No more than {max} flaws.",
+      "creation.b.flawPoints": "No more than {max} flaw points.",
+      "creation.b.twice": "{name} is taken twice.",
+      "creation.b.replaces": "{a} replaces {b}: keep one of them.",
+      "creation.b.forbidden": "{a} and {b} do not go together.",
+      "creation.b.unknown": "Unknown choice: {name}.",
+      "creation.b.race": "Choose a race.",
+      "creation.b.choiceStat": "Choose your race's stat.",
+      "creation.b.list": "Choose: {name}.",
+      "creation.b.drawn": "The roll is kept: keep what came out.",
+      "creation.b.magicPoints": "Your spells cost more magic points than you have.",
+      "creation.b.spellName": "Name each spell.",
+      "creation.b.spellTier": "{name}: tier {max} at most at this level.",
+      "creation.b.sourceType": "{name}: your power source forbids this type.",
+      "creation.b.spell": "{name}: this spell does not hold (type, options or state).",
+      "creation.b.text": "{name}: {max} characters at most.",
+      "creation.b.other": "Refused ({code}).",
+      "opposed.open": "Side combat",
+      "opposed.battle": "War council",
+      "opposed.round": "Round",
+      "opposed.side": "Side",
+      "opposed.close": "Close",
+      "opposed.join": "Join side",
+      "opposed.hero": "Hero",
+      "opposed.enemy": "Enemy",
+      "opposed.boss": "Boss",
+      "opposed.start": "Roll initiative",
+      "opposed.end": "End combat",
+      "opposed.next": "Next side",
+      "opposed.undo": "Undo last action",
+      "opposed.timeout": "Response time",
+      "opposed.default": "Default defense",
+      "opposed.remove": "Remove",
+      "opposed.hour": "Rest \xB7 1 h",
+      "opposed.night": "Full night",
+      "opposed.ready": "Add a sheet to each side from its Combat tab.",
+      "opposed.action": "Actions",
+      "opposed.hp": "HP",
+      "opposed.mana": "Mana",
+      "opposed.momentum": "Momentum",
+      "opposed.fatigue": "Fatigue",
+      "opposed.shield": "Shield",
+      "opposed.attack": "Attack",
+      "opposed.target": "Target",
+      "opposed.weapon": "Weapon",
+      "opposed.taunt": "Taunt",
+      "opposed.exposed": "Unbalance",
+      "opposed.breath": "Catch breath",
+      "opposed.second": "Extra action \xB7 3 momentum",
+      "opposed.rally": "Rally",
+      "opposed.move": "Move",
+      "opposed.stand": "Stand up",
+      "opposed.treat": "Bandage",
+      "opposed.extinguish": "Extinguish",
+      "opposed.state": "Apply",
+      "opposed.clear": "Remove effect",
+      "opposed.effects": "Effects and rulings",
+      "opposed.rank": "Rank",
+      "opposed.source": "Source",
+      "opposed.risk": "Reward a risk",
+      "opposed.down": "Down",
+      "opposed.last": "Final turn",
+      "opposed.dead": "Dead",
+      "opposed.guard": "Parry for a nearby ally",
+      "opposed.pass": "Pass",
+      "opposed.defend": "Choose defense",
+      "opposed.dodge": "Dodge",
+      "opposed.parry": "Parry",
+      "opposed.absorb": "Absorb",
+      "opposed.spell": "Unavailable against spells",
+      "opposed.reroll": "Reroll \xB7 1 momentum",
+      "opposed.keep": "Keep roll",
+      "opposed.fall": "Fall",
+      "opposed.refuse": "Refuse to fall",
+      "opposed.scar": "Describe your scar",
+      "opposed.warning": "Your third refusal gives you one final turn.",
+      "opposed.margin": "Margin",
+      "opposed.miss": "Defended",
+      "opposed.riposte": "Riposte",
+      "opposed.armor": "Armor",
+      "opposed.damage": "damage",
+      "opposed.lost": "HP lost",
+      "opposed.error": "Action refused. Check target, resources and active turn.",
+      "opposed.stat": "Attribute",
+      "opposed.caster": "Spell",
+      "opposed.double": "Double",
+      "opposed.fumble": "Fumble",
+      "opposed.miracle": "Miracle",
+      "opposed.taken": "Hit taken",
+      "opposed.overflow": "Momentum over cap",
+      "opposed.initiative": "Initiative",
+      "opposed.other": "Other actions",
+      "opposed.save": "Set",
+      "opposed.wait": "Waiting",
+      "opposed.turn": "Your move",
+      "opposed.details": "Roll details",
+      "opposed.complication": "Complication",
+      "opposed.exploit": "Feat",
+      "opposed.heal": "Healing",
+      "opposed.free": "Pact \xB7 free",
+      "opposed.more": "Additional targets",
+      "opposed.flash": "Flash \xB7 movement",
+      "opposed.poison": "Poison strength",
+      "opposed.saved": "Poison cleared",
+      "opposed.failed": "Still poisoned",
+      "opposed.life": "Pay in HP",
+      "opposed.overcharge": "Overcharge",
+      "opposed.redirect": "Escaped spell \xB7 GM target",
+      "opposed.thread": "Combine attacks",
+      "opposed.invite": "Team attack",
+      "opposed.accept": "Join",
+      "opposed.decline": "Pass",
+      "opposed.cancel": "Cancel attack",
+      "opposed.circle": "Circle",
+      "opposed.combo": "Legendary combo",
+      "opposed.legend": "Record on sheets",
+      "opposed.bond": "Link heroes",
+      "opposed.unlink": "Unlink",
+      "opposed.choose": "Choose up to three allies. Each spends one action and up to one momentum.",
+      "opposed.waiting": "Replies pending",
+      "opposed.broken": "Backlash",
+      "opposed.cost": "1 action",
+      "opposed.declined": "Cancelled \xB7 no cost",
+      "opposed.fx": "Team effects",
+      "opposed.savedCombo": "Free combo \xB7 once per combat",
+      "opposed.ambush": "Ambush",
+      "opposed.surprised": "Surprised",
+      "opposed.normal": "Standard combat",
+      "opposed.hide": "Hide",
+      "opposed.escape": "Escape",
+      "opposed.door": "Hold the door",
+      "opposed.counter": "Pursuit attack",
+      "opposed.position": "Position and escape",
+      "opposed.high": "High ground",
+      "opposed.openField": "Open ground",
+      "opposed.light": "Light cover",
+      "opposed.strong": "Strong cover",
+      "opposed.full": "Full cover",
+      "opposed.helpers": "Helpers",
+      "opposed.sacrifices": "Sacrifices",
+      "opposed.success": "Success",
+      "opposed.failure": "Failure",
+      "opposed.fled": "Escaped",
+      "opposed.clean": "No trace",
+      "opposed.trail": "Trail left",
+      "opposed.result": "Result",
+      "opposed.readyThread": "Ready to combine",
+      "opposed.ally": "Allied NPC",
+      "opposed.betray": "Broken bond \xB7 5 momentum next fight",
+      "opposed.linked": "Free bond",
+      "opposed.need": "Insufficient momentum",
+      "opposed.workshop": "Enemy workshop",
+      "opposed.minion": "Minion",
+      "opposed.soldier": "Soldier",
+      "opposed.elite": "Elite",
+      "opposed.ceiling": "Ceiling",
+      "opposed.reference": "Reference HP",
+      "opposed.recruit": "Add to battle",
+      "opposed.foeName": "Enemy name",
+      "opposed.quantity": "Count",
+      "opposed.foeRank": "Enemy type",
+      "opposed.noArmor": "Unarmored",
+      "opposed.phase": "Phase",
+      "opposed.notes": "Setting, strategy or intent \xB7 private",
+      "opposed.discover": "Breach",
+      "opposed.breche": "Breaches",
+      "opposed.estimate": "Estimated victory for 4 heroes against this selection alone",
+      "opposed.without": "Without the Thread",
+      "opposed.withThread": "With the Thread",
+      "opposed.noStudy": "No simulation for this selection",
+      "opposed.adjust": "Adjust HP",
+      "opposed.hazard": "Hazard",
+      "opposed.minorRisk": "Minor",
+      "opposed.seriousRisk": "Serious",
+      "opposed.majorRisk": "Severe",
+      "opposed.lethalRisk": "Deadly",
+      "opposed.trigger": "Resolve hazard",
+      "opposed.hazardRule": "Success halves damage. Ignores armor.",
+      "opposed.forcePhase": "Force next phase",
+      "opposed.rating": "Stats",
+      "opposed.foeSide": "Opposing side",
+      "opposed.bonusFoe": "Offset from ceiling",
+      "opposed.saveStat": "Save stat",
+      "opposed.phaseGain": "Momentum gained per hero",
+      "opposed.drop": "Fall \xB7 height in metres",
+      "opposed.drown": "Drowning \xB7 round underwater",
+      "opposed.void": "Stellar void \xB7 round exposed",
+      "opposed.hunger": "Deprivation \xB7 +1 exhaustion",
+      "opposed.climate": "Cold or heat \xB7 hourly difficulty",
+      "opposed.exposure": "Height, round or difficulty",
+      "opposed.safeTime": "Safe rounds",
+      "opposed.peril": "Hazard type",
+      "opposed.world": "World hazard",
+      "opposed.story": "Out of combat",
+      "opposed.debate": "Social duel",
+      "opposed.challenge": "Challenge",
+      "opposed.pursuit": "Pursuit",
+      "opposed.party": "Group roll",
+      "opposed.aid": "Assistance",
+      "opposed.pact": "Contract",
+      "opposed.storyTitle": "Scene or speaker name",
+      "opposed.difficulty": "Opposition",
+      "opposed.begin": "Start scene",
+      "opposed.finishScene": "Close scene",
+      "opposed.resolve": "Resolve",
+      "opposed.patience": "Patience",
+      "opposed.desire": "Desire",
+      "opposed.fear": "Fear",
+      "opposed.secret": "Secret",
+      "opposed.reveal": "Reveal",
+      "opposed.privateNote": "Private GM note",
+      "opposed.goal": "Goal",
+      "opposed.problems": "Complications",
+      "opposed.expired": "Time ran out",
+      "opposed.yes": "Yes, wholeheartedly",
+      "opposed.conditional": "Yes, on one condition",
+      "opposed.no": "No, new evidence needed",
+      "opposed.advantage": "Pass with advantage",
+      "opposed.setback": "Pass with complication",
+      "opposed.sideA": "Side A wins",
+      "opposed.sideB": "Side B wins",
+      "opposed.pledge": "Offer help",
+      "opposed.withdrawAid": "Withdraw help",
+      "opposed.rescue": "Lend a hand \xB7 1 Momentum",
+      "opposed.offer": "Offer this price",
+      "opposed.price": "Price",
+      "opposed.paid": "Price accepted",
+      "opposed.acceptPrice": "Accept the price",
+      "opposed.press": "Convinced?",
+      "opposed.yieldHero": "Yield \xB7 +2 Momentum",
+      "opposed.resist": "Resist",
+      "opposed.resistCost": "What it costs me",
+      "opposed.award": "Memorable line \xB7 +1 Momentum",
+      "opposed.approach": "Approach",
+      "opposed.persuade": "Persuade",
+      "opposed.charm": "Charm",
+      "opposed.lie": "Lie",
+      "opposed.intimidate": "Intimidate",
+      "opposed.moveHeart": "Move",
+      "opposed.provoke": "Provoke",
+      "opposed.observe": "Observe",
+      "opposed.play": "Roll",
+      "opposed.repeat": "Repeated approach \xB7 \u221220",
+      "opposed.domain": "Relevant domain \xB7 +20",
+      "opposed.noDomain": "No domain",
+      "opposed.lever": "Revealed leverage",
+      "opposed.plain": "No leverage",
+      "opposed.sealed": "Contract sealed",
+      "opposed.sign": "Sign willingly",
+      "opposed.reject": "Decline",
+      "opposed.names": "Signatories\u2019 true names",
+      "opposed.promise": "Promise",
+      "opposed.term": "Term",
+      "opposed.tierPact": "Contract power",
+      "opposed.small": "Minor",
+      "opposed.great": "Major",
+      "opposed.absolute": "Absolute",
+      "opposed.release": "End contract",
+      "opposed.balanced": "Fair price and free will",
+      "opposed.waitingGM": "The GM chooses a clue",
+      "opposed.storyWaiting": "Waiting for",
+      "opposed.sharedRisk": "Helpers share the disaster",
+      "opposed.partnersStory": "Participants",
+      "opposed.pactLimit": "At most one major and one absolute per hero.",
+      "opposed.supportStory": "Help \xB7 +10",
+      "opposed.threadStory": "Thread \xB7 +20 for 1 Momentum each",
+      "opposed.needSides": "Add a hero to each side.",
+      "opposed.aidRule": "Relevant domain or half the leader\u2019s stat.",
+      "opposed.answerStory": "Your decision",
+      "opposed.storyBook": "Active contracts",
+      "opposed.storyTalk": "Speak your line, then pick your approach.",
+      "opposed.storyPrivate": "Private until revealed",
+      "opposed.storyOutcome": "Outcome",
+      "opposed.storyError": "Check participants, fields and available resources.",
+      "opposed.refusedStory": "Proposal declined",
+      "opposed.war": "Battle",
+      "opposed.sea": "Naval battle",
+      "opposed.front": "Armies and ships",
+      "opposed.army": "Army",
+      "opposed.ship": "Ship",
+      "opposed.charge": "Charge",
+      "opposed.hold": "Hold",
+      "opposed.flank": "Flank",
+      "opposed.retreat": "Retreat",
+      "opposed.heart": "Heart",
+      "opposed.helm": "Helm \xB7 dodge",
+      "opposed.guns": "Guns \xB7 fire",
+      "opposed.watch": "Lookout \xB7 spot",
+      "opposed.repair": "Hold \xB7 repair",
+      "opposed.deck": "Deck \xB7 repel",
+      "opposed.general": "Strike the general",
+      "opposed.leaderWar": "General",
+      "opposed.duel": "Challenge a champion",
+      "opposed.gate": "Open a breach",
+      "opposed.standWar": "Hold a passage",
+      "opposed.saveUnit": "Save a company",
+      "opposed.infiltrate": "Infiltrate the city",
+      "opposed.wall": "Wall",
+      "opposed.starve": "Starve \xB7 week",
+      "opposed.breach": "Breach the wall",
+      "opposed.order": "Secret order",
+      "opposed.lockOrder": "Commit order",
+      "opposed.orders": "Orders",
+      "opposed.ordersWait": "Awaiting orders",
+      "opposed.clash": "Resolve clash",
+      "opposed.deed": "Hero scene",
+      "opposed.station": "Take station",
+      "opposed.weak": "Weak point \xB7 +20",
+      "opposed.fire": "Fire",
+      "opposed.boarded": "Boarding",
+      "opposed.hull": "Hull",
+      "opposed.loss": "Losses",
+      "opposed.prisoners": "Prisoners\u2019 fate",
+      "opposed.memory": "Who returned or fell?",
+      "opposed.winner": "Victory",
+      "opposed.drawWar": "Draw",
+      "opposed.finishWar": "Conclude",
+      "opposed.nextSea": "Next round",
+      "opposed.warSize": "Troops",
+      "opposed.warRank": "Formation",
+      "opposed.warLaunch": "Deploy",
+      "opposed.warGM": "Game master",
+      "opposed.militia": "Militia",
+      "opposed.soldiers": "Soldiers",
+      "opposed.warLegend": "Legend",
+      "opposed.boat": "Armed boat",
+      "opposed.warship": "Warship",
+      "opposed.countered": "Countered order",
+      "opposed.union": "Propose fusion",
+      "opposed.fusion": "Fusion",
+      "opposed.method": "Know-how \xB7 GM only",
+      "opposed.voice": "All within earshot",
+      "opposed.trust": "What I entrust to the others",
+      "opposed.detailUnion": "My detail of voice or appearance",
+      "opposed.signature": "Signature",
+      "opposed.pilot": "Who acts?",
+      "opposed.joinUnion": "Fuse \xB7 3 Momentum",
+      "opposed.cancelUnion": "Cancel fusion",
+      "opposed.lostUnion": "No agreement after countdown \xB7 lose action",
+      "opposed.arc": "New arc \xB7 restore fusion",
+      "opposed.unionRule": "2\u20134 heroes on the same side, each with 3 Momentum and an action. Complete a 120 challenge together first.",
+      "opposed.unionRemaining": "Turns remaining",
+      "opposed.unionName": "Fusion name",
+      "opposed.unionKnown": "120 challenge passed",
+      "opposed.unionVotes": "Agree on one defense together.",
+      "opposed.unionMemory": "Confidences",
+      "opposed.unionVoteWait": "Waiting for the group",
+      "opposed.scaleError": "Check sides, choices and remaining actions.",
+      "opposed.scaleCrew": "Crew and heroes",
+      "opposed.shipDefault": "Defense without a helmsman",
+      "opposed.siegeGoal": "Inside passage",
+      "opposed.warPower": "Assault / Hold / Heart",
+      "opposed.warScene": "Play scene",
+      "opposed.warLog": "Battle log",
+      "opposed.lostSide": "Rout",
+      "opposed.warHelp": "The GM resolves the clash after the heroes\u2019 scenes.",
+      "opposed.trialFusion": "Fusion trial \xB7 target 120",
+      "opposed.crewBoost": "Deck \xB7 inspire",
+      "opposed.inspiredCrew": "Inspired crew",
+      "opposed.challengeReady": "This group passed the trial",
+      "opposed.aftermath": "After the battle",
+      "opposed.unionReserve": "Another participant owns this action.",
+      "opposed.codex": "Guide and training",
+      "opposed.reader": "Rulebook",
+      "opposed.practice": "Solo practice",
+      "opposed.findRule": "Search the book\u2026",
+      "opposed.noRule": "No matches.",
+      "opposed.hints": "Show first-use tips",
+      "opposed.helpKey": "Press F1 or right-click an action to read its rule.",
+      "opposed.soloNote": "Fixed rolls \xB7 No effect on the table",
+      "opposed.lesson0": "Attack with L\xE9a. Add the D100 to her skill of 120 to beat the enemy\u2019s defence.",
+      "opposed.lesson1": "You missed. Spend Momentum to reroll your die while keeping the enemy roll.",
+      "opposed.lesson2": "Double 88 restores Momentum and upgrades your hit. Now defend against a melee attack.",
+      "opposed.lesson3": "Sana leads the Thread. Choose both partners and launch the attack. Each spends one action and 1 Momentum.",
+      "opposed.lesson4": "Victory! The three heroes pooled their dice against a defence weakened by 10 from fatigue.",
+      "opposed.dodgeTip": "Agility \xB7 Avoid damage",
+      "opposed.parryTip": "Strength \xB7 Riposte at a margin of 31",
+      "opposed.absorbTip": "Endurance \xB7 Half base damage and +1 Momentum on success",
+      "opposed.replay": "Try again",
+      "opposed.toMap": "Back to map",
+      "opposed.healthLeft": "HP",
+      "opposed.takenDrill": "Damage taken",
+      "opposed.drillBonus": "Thread bonus",
+      "opposed.drillImpact": "Damage",
+      "opposed.drillHeading": "A practice round",
+      "opposed.drillSound": "Practice sounds"
     };
   }
 });
@@ -22098,7 +23102,7 @@ function renderReport(r) {
 }
 
 // apps/desktop/src/catalog/since.ts
-var APP_VERSION = "0.5.1";
+var APP_VERSION = "0.6.0";
 var SINCE_REV = 4;
 var AT_0_1_0 = [
   "component:Avatar",
@@ -22225,7 +23229,7 @@ var AT_0_1_0 = [
 var AT_0_2_0 = ["dice:rules", "dice:v1"];
 var AT_0_2_1 = ["dice:effects2", "dice:fonts2", "dice:framing", "dice:patterns2"];
 var AT_0_4_3 = ["rules:customDice"];
-var SINCE = Object.freeze(Object.fromEntries([...AT_0_1_0.map((k) => [k, "0.1.0"]), ...AT_0_2_0.map((k) => [k, "0.2.0"]), ...AT_0_2_1.map((k) => [k, "0.2.1"]), ...AT_0_4_3.map((k) => [k, "0.4.3"])]));
+var SINCE = Object.freeze(Object.fromEntries([["rules:opposed", APP_VERSION], ...AT_0_1_0.map((k) => [k, "0.1.0"]), ...AT_0_2_0.map((k) => [k, "0.2.0"]), ...AT_0_2_1.map((k) => [k, "0.2.1"]), ...AT_0_4_3.map((k) => [k, "0.4.3"])]));
 var isObj6 = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 var THEME_IDENTITY = /* @__PURE__ */ new Set(["format", "v", "id", "name", "version", "author", "license", "description"]);
 var NODE_KEYS = /* @__PURE__ */ new Set(["className", "id", "children"]);
