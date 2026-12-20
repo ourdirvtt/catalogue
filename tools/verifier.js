@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Ourdir catalogue verifier 0.6.1. (c) Ourdir. Usage limited to the Ourdir catalogue: see LICENSE next to this file.
+// Ourdir catalogue verifier 0.6.2. (c) Ourdir. Usage limited to the Ourdir catalogue: see LICENSE next to this file.
 "use strict";
 var __create = Object.create;
 var __defProp = Object.defineProperty;
@@ -12424,6 +12424,7 @@ var require_fr2 = __commonJS({
       "craftMenu.open": "Ouvrir",
       "craftMenu.rename": "Renommer",
       "craftMenu.renameTitle": "Renommer la fiche",
+      "craftMenu.copyFailed": "Copie non confirm\xE9e. V\xE9rifie la liste des personnages avant de r\xE9essayer.",
       "craftMenu.duplicate": "Dupliquer",
       "craftMenu.delete": "Supprimer",
       "craftMenu.deleteAsk": "Supprimer \xAB {name} \xBB ? La fiche dispara\xEEt pour toute la table, sans retour possible.",
@@ -12903,6 +12904,24 @@ var require_fr2 = __commonJS({
       "creation.b.spell": "{name} : ce sort ne tient pas (type, options ou \xE9tat).",
       "creation.b.text": "{name} : {max} caract\xE8res au plus.",
       "creation.b.other": "Refus\xE9 ({code}).",
+      "opposed.joinHint": "Ouvre une fiche, puis choisis-la dans le Compendium pour l\u2019inscrire dans un camp.",
+      "opposed.itemName": "Nom",
+      "opposed.itemNotes": "Notes",
+      "opposed.itemTrait": "Trait",
+      "opposed.storeItem": "Ranger en r\xE9serve",
+      "opposed.renameItem": "Renommer l\u2019objet port\xE9",
+      "opposed.needName": "Donne un nom \xE0 cet objet.",
+      "opposed.removeItem": "Retirer de la r\xE9serve",
+      "opposed.kitHelp": "Choisis un objet pour l\u2019\xE9quiper. Hors combat, jets libres sans d\xE9pense automatique.",
+      "opposed.kitError": "\xC9quipement indisponible. Termine la r\xE9action ou recharge la fiche.",
+      "opposed.retryKit": "R\xE9essayer",
+      "opposed.levelTools": "Progression",
+      "opposed.castNow": "Lancer",
+      "opposed.freeRoll": "Jet libre",
+      "opposed.manualCost": "Jet libre \xB7 co\xFBt \xE0 d\xE9duire manuellement",
+      "opposed.chooseSheet": "Fiche ouverte",
+      "opposed.notReady": "Attends ton tour ou la fin de la r\xE9action. V\xE9rifie les actions et le palier du sort.",
+      "opposed.rollError": "Jet impossible. V\xE9rifie ton arme, la magie et le palier du sort.",
       "opposed.open": "Combat par camps",
       "opposed.battle": "Conseil de guerre",
       "opposed.round": "Tour",
@@ -19947,6 +19966,7 @@ var require_en3 = __commonJS({
       "craftMenu.open": "Open",
       "craftMenu.rename": "Rename",
       "craftMenu.renameTitle": "Rename the sheet",
+      "craftMenu.copyFailed": "Copy not confirmed. Check the character list before trying again.",
       "craftMenu.duplicate": "Duplicate",
       "craftMenu.delete": "Delete",
       "craftMenu.deleteAsk": "Delete \u201C{name}\u201D? The sheet is gone for the whole table, for good.",
@@ -20426,6 +20446,24 @@ var require_en3 = __commonJS({
       "creation.b.spell": "{name}: this spell does not hold (type, options or state).",
       "creation.b.text": "{name}: {max} characters at most.",
       "creation.b.other": "Refused ({code}).",
+      "opposed.joinHint": "Open a sheet, then choose it in the Compendium to add it to a side.",
+      "opposed.itemName": "Name",
+      "opposed.itemNotes": "Notes",
+      "opposed.itemTrait": "Trait",
+      "opposed.storeItem": "Add to reserve",
+      "opposed.renameItem": "Rename equipped item",
+      "opposed.needName": "Name this item.",
+      "opposed.removeItem": "Remove from reserve",
+      "opposed.kitHelp": "Select an item to equip it. Outside combat, rolls are manual and do not spend resources.",
+      "opposed.kitError": "Equipment unavailable. Finish the reaction or reload the sheet.",
+      "opposed.retryKit": "Retry",
+      "opposed.levelTools": "Progression",
+      "opposed.castNow": "Cast",
+      "opposed.freeRoll": "Free roll",
+      "opposed.manualCost": "Free roll \xB7 deduct manually",
+      "opposed.chooseSheet": "Open sheet",
+      "opposed.notReady": "Wait for your turn or for the reaction to end. Check actions and spell tier.",
+      "opposed.rollError": "Cannot roll. Check your weapon, magic and spell tier.",
       "opposed.open": "Side combat",
       "opposed.battle": "War council",
       "opposed.round": "Round",
@@ -23102,7 +23140,7 @@ function renderReport(r) {
 }
 
 // apps/desktop/src/catalog/since.ts
-var APP_VERSION = "0.6.1";
+var APP_VERSION = "0.6.2";
 var SINCE_REV = 4;
 var AT_0_1_0 = [
   "component:Avatar",
