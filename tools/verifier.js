@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Ourdir catalogue verifier 0.6.2. (c) Ourdir. Usage limited to the Ourdir catalogue: see LICENSE next to this file.
+// Ourdir catalogue verifier 0.7.0. (c) Ourdir. Usage limited to the Ourdir catalogue: see LICENSE next to this file.
 "use strict";
 var __create = Object.create;
 var __defProp = Object.defineProperty;
@@ -1393,6 +1393,7 @@ var require_fr = __commonJS({
       "ui.common.copied": "Copi\xE9",
       "ui.common.copy": "Copier",
       "ui.error.startup": "Ourdir n\u2019a pas pu d\xE9marrer. Les d\xE9tails sont dans le journal : {log}",
+      "ui.error.diskFull": "Espace disque insuffisant. Lib\xE8re de la place sur le PC ou le disque de destination, puis r\xE9essaie.",
       "ui.error.unexpected": "Quelque chose s\u2019est mal pass\xE9. Les d\xE9tails sont dans le journal (Param\xE8tres \u2192 Ouvrir le dossier des journaux).",
       "ui.friends.accessBad": "Ta table n\u2019est probablement pas joignable depuis Internet pour l\u2019instant (voir Param\xE8tres). L\u2019invitation fonctionnera quand ce sera r\xE9gl\xE9.",
       "ui.friends.add": "Ajouter un ami",
@@ -2229,6 +2230,13 @@ var require_fr = __commonJS({
       "ui.systems.rights": "D&D 5e, Warhammer et autres jeux sous licence : seulement avec l\u2019accord des ayants droit.",
       "ui.systems.title": "Syst\xE8mes de jeu",
       "ui.systems.usable": "Pr\xEAt \xE0 jouer",
+      "ui.tables.restoreCopy": "Restaurer une copie du {when}",
+      "ui.tables.lastAuto": "Derni\xE8re copie automatique le {when}.",
+      "ui.tables.auto.folder-only": "Plus de 1 Gio. Copie automatique ignor\xE9e. Table ferm\xE9e, conserve une copie priv\xE9e du dossier de la table.",
+      "ui.tables.auto.too-big": "Plus de 500 Mio. Utilise \xAB Sauvegarder \xBB dans le menu de la table.",
+      "ui.tables.auto.failed": "\xC9chec de la copie automatique. V\xE9rifie l\u2019espace libre puis utilise \xAB Sauvegarder \xBB.",
+      "ui.tables.auto.busy": "Copie ignor\xE9e, serveur encore actif. V\xE9rifie la table avant de la sauvegarder.",
+      "ui.tables.auto.no-database": "Base de la table introuvable. V\xE9rifie tes copies avant de relancer.",
       "ui.tables.backedUp": "Sauvegarde enregistr\xE9e.",
       "ui.tables.backup": "Sauvegarder",
       "ui.tables.backupTitle": "Sauvegarder la table",
@@ -10991,6 +10999,7 @@ var require_fr2 = __commonJS({
       "host.common.badSceneOrFloor": "Sc\xE8ne ou \xE9tage invalide.",
       "host.common.bodyTooBig": "Demande trop volumineuse.",
       "host.common.serverError": "Erreur du serveur de la table.",
+      "host.sheet.deleteFailed": "Suppression impossible. V\xE9rifiez vos droits ou r\xE9essayez.",
       "host.common.untitled": "Sans titre",
       "host.common.gmOnly": "Seul le MJ peut changer cela.",
       "host.common.noData": "Donn\xE9es introuvables.",
@@ -11323,7 +11332,12 @@ var require_fr2 = __commonJS({
       "massCreate.failed": "La cr\xE9ation de masse a \xE9chou\xE9.",
       "massCreate.noPath": "Une des images n\u2019est pas dans la m\xE9diath\xE8que de la table : elle ne peut pas devenir une fiche.",
       "massCreate.none": "S\xE9lectionnez d\u2019abord des images de la carte.",
-      "massCreate.working": "Cr\xE9ation de masse : {done} sur {total}\u2026",
+      "massCreate.undo": "Annuler",
+      "massCreate.undone": "Cr\xE9ation annul\xE9e. Les images sont de retour sur la carte.",
+      "massCreate.undoBlocked": "Annulation impossible. Le d\xE9lai a expir\xE9 ou le lot a chang\xE9.",
+      "massCreate.changed": "Conversion impossible. V\xE9rifiez la s\xE9lection, le calque et le mod\xE8le de fiche.",
+      "massCreate.uncertain": "Confirmation indisponible. V\xE9rifiez les jetons sur la carte avant de r\xE9essayer.",
+      "massCreate.working": "Cr\xE9ation de {total} PNJ\u2026",
       "music.errEmbed": "Cette vid\xE9o ne se joue pas ici : son auteur interdit la lecture hors de YouTube (code {code}).",
       "music.errGone": "Cette vid\xE9o n\u2019existe plus ou est priv\xE9e (code {code}).",
       "music.errOther": "YouTube n\u2019a pas pu lire cette vid\xE9o (code {code}).",
@@ -15979,6 +15993,7 @@ var require_en2 = __commonJS({
       "ui.common.copied": "Copied",
       "ui.common.copy": "Copy",
       "ui.error.startup": "Ourdir could not start. The details are in the log: {log}",
+      "ui.error.diskFull": "Insufficient disk space. Free up space on the computer or destination drive, then try again.",
       "ui.error.unexpected": "Something went wrong. The details are in the log (Settings \u2192 Open the logs folder).",
       "ui.friends.accessBad": "Your table is probably not reachable from the Internet yet (see Settings). The invitation will work once that is fixed.",
       "ui.friends.add": "Add a friend",
@@ -16815,6 +16830,13 @@ var require_en2 = __commonJS({
       "ui.systems.rights": "D&D 5e, Warhammer and other licensed games: only with the rights holders' agreement.",
       "ui.systems.title": "Game systems",
       "ui.systems.usable": "Ready to play",
+      "ui.tables.restoreCopy": "Restore a copy from {when}",
+      "ui.tables.lastAuto": "Last automatic backup on {when}.",
+      "ui.tables.auto.folder-only": "Over 1 GiB. Automatic backup skipped. Keep a private copy of the table folder while the table is closed.",
+      "ui.tables.auto.too-big": "Over 500 MiB. Use \u201CBack up\u201D in the table menu.",
+      "ui.tables.auto.failed": "Automatic backup failed. Check free space and back up manually.",
+      "ui.tables.auto.busy": "Backup skipped while server was active. Check the table before backing up.",
+      "ui.tables.auto.no-database": "Table database missing. Check your copies before reopening.",
       "ui.tables.backedUp": "Backup saved.",
       "ui.tables.backup": "Back up",
       "ui.tables.backupTitle": "Back up the table",
@@ -18533,6 +18555,7 @@ var require_en3 = __commonJS({
       "host.common.badSceneOrFloor": "Invalid scene or floor.",
       "host.common.bodyTooBig": "Request too large.",
       "host.common.serverError": "The table's server failed.",
+      "host.sheet.deleteFailed": "Could not delete the sheet. Check your permissions or try again.",
       "host.common.untitled": "Untitled",
       "host.common.gmOnly": "Only the GM can change that.",
       "host.common.noData": "Data not found.",
@@ -18865,7 +18888,12 @@ var require_en3 = __commonJS({
       "massCreate.failed": "The mass creation failed.",
       "massCreate.noPath": "One of the images is not in the table's media library: it cannot become a sheet.",
       "massCreate.none": "First select images on the map.",
-      "massCreate.working": "Mass creation: {done} of {total}\u2026",
+      "massCreate.undo": "Undo",
+      "massCreate.undone": "Creation undone. The pictures are back on the map.",
+      "massCreate.undoBlocked": "Cannot undo. The batch changed or the undo period expired.",
+      "massCreate.changed": "Cannot convert these pictures. Check the selection, layer and sheet template.",
+      "massCreate.uncertain": "No confirmation received. Check the tokens on the map before retrying.",
+      "massCreate.working": "Creating {total} NPCs\u2026",
       "music.errEmbed": "This video cannot play here: its owner forbids playing it outside YouTube (code {code}).",
       "music.errGone": "This video no longer exists or is private (code {code}).",
       "music.errOther": "YouTube could not play this video (code {code}).",
@@ -23140,7 +23168,7 @@ function renderReport(r) {
 }
 
 // apps/desktop/src/catalog/since.ts
-var APP_VERSION = "0.6.2";
+var APP_VERSION = "0.7.0";
 var SINCE_REV = 4;
 var AT_0_1_0 = [
   "component:Avatar",
